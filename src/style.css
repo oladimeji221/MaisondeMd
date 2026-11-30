@@ -1,0 +1,281 @@
+:root {
+  /* Maison de MD Official Brand Palette: White, Blush Pink, Burgundy */
+  --md-white: #ffffff;
+  --md-ivory: #faf7f5;
+  --md-cream: #f5ecee;
+  --md-blush-light: #fdf4f7;
+  --md-blush: #f3d1dc;
+  --md-blush-deep: #dfa5b8;
+  --md-burgundy: #5c0f24;
+  --md-burgundy-hover: #75142f;
+  --md-burgundy-dark: #390815;
+  --md-charcoal: #141213;
+  --md-text: #1c1618;
+  --md-text-muted: #6e5f64;
+  --md-border: #eadce0;
+  --md-border-dark: rgba(92, 15, 36, 0.16);
+  --md-gold: #c6a365;
+
+  /* Innove Couture Editorial Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Transitions & Shadows */
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-soft: 0 12px 40px -12px rgba(57, 8, 21, 0.08);
+  --shadow-elevated: 0 24px 60px -15px rgba(57, 8, 21, 0.18);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--md-white);
+  color: var(--md-text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--md-ivory);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--md-burgundy);
+}
+
+/* Utility Containers */
+.container {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 3.5vw;
+}
+
+.container-narrow {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 3.5vw;
+}
+
+/* Innove Couture Editorial Typography Helpers */
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--md-burgundy);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background-color: currentColor;
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--md-charcoal);
+}
+
+.section-title em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--md-burgundy);
+}
+
+/* Innove Couture Luxury Buttons */
+.btn-luxury {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem 2.2rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  transition: all 0.45s var(--ease-luxury);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--md-burgundy);
+  background-color: var(--md-burgundy);
+  color: var(--md-white);
+}
+
+.btn-luxury:hover {
+  background-color: var(--md-burgundy-dark);
+  border-color: var(--md-burgundy-dark);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(92, 15, 36, 0.25);
+}
+
+.btn-luxury-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem 2.2rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  transition: all 0.45s var(--ease-luxury);
+  border: 1px solid var(--md-burgundy);
+  background-color: transparent;
+  color: var(--md-burgundy);
+}
+
+.btn-luxury-outline:hover {
+  background-color: var(--md-burgundy);
+  color: var(--md-white);
+  transform: translateY(-2px);
+}
+
+.btn-luxury-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem 2.2rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  transition: all 0.45s var(--ease-luxury);
+  border: 1px solid var(--md-white);
+  background-color: var(--md-white);
+  color: var(--md-burgundy-dark);
+}
+
+.btn-luxury-light:hover {
+  background-color: var(--md-blush);
+  border-color: var(--md-blush);
+  color: var(--md-burgundy-dark);
+  transform: translateY(-2px);
+}
+
+.link-underline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--md-burgundy);
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--md-burgundy);
+  transition: all 0.3s ease;
+}
+
+.link-underline:hover {
+  color: var(--md-burgundy-dark);
+  gap: 0.8rem;
+}
+
+/* Signature Monogram Badge Component */
+.md-monogram-mark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  user-select: none;
+}
+
+.md-monogram-mark .md-letters {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  font-size: 2.1rem;
+  position: relative;
+}
+
+.md-monogram-mark .md-sub {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: none;
+  margin-top: -0.15rem;
+}
+
+/* Animations */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(255, 255, 255, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+}
