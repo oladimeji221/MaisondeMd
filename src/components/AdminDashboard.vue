@@ -259,7 +259,7 @@
 
                       <!-- Hover Image -->
                       <div class="apc-img-slot">
-                        <span class="slot-tag">Hover / Model Photo</span>
+                        <span class="slot-tag">Hover Photo</span>
                         <img :src="prod.hoverImage || prod.image" :alt="prod.name" />
                         <div class="slot-actions">
                           <label class="upload-file-lbl">
@@ -316,12 +316,12 @@
                       </div>
 
                       <div class="form-field">
-                        <label>Old / Compare Price (Optional)</label>
+                        <label>Compare Price (₦)</label>
                         <input
                           v-model.number="prod.compareAtNGN"
                           type="number"
                           step="500"
-                          placeholder="None"
+                          placeholder="Optional"
                         />
                       </div>
 
@@ -1634,10 +1634,13 @@ const exportBackupJson = () => {
   border: 1px solid var(--md-border);
   padding: 1.35rem;
   display: grid;
-  grid-template-columns: 260px 1fr 120px;
-  gap: 1.5rem;
+  grid-template-columns: 230px minmax(0, 1fr) 105px;
+  gap: 1.25rem;
   align-items: start;
   box-shadow: var(--shadow-soft);
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .admin-product-card.is-coming-soon {
@@ -1645,24 +1648,37 @@ const exportBackupJson = () => {
   background: #fffdf9;
 }
 
+.apc-media-col,
+.apc-fields-col,
+.apc-actions-col {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .apc-img-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
 }
 
 .apc-img-slot {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  min-width: 0;
 }
 
 .slot-tag {
   font-size: 0.62rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--md-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
 }
 
 .apc-img-slot img {
@@ -1682,13 +1698,16 @@ const exportBackupJson = () => {
 .upload-file-lbl {
   background: var(--md-burgundy);
   color: var(--md-white);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-align: center;
-  padding: 0.38rem 0.35rem;
+  padding: 0.38rem 0.25rem;
   cursor: pointer;
   display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .upload-file-lbl input {
@@ -1698,10 +1717,13 @@ const exportBackupJson = () => {
 .pick-lib-btn {
   border: 1px solid var(--md-border);
   background: var(--md-ivory);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 0.32rem;
+  padding: 0.32rem 0.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Form Fields */
@@ -1709,47 +1731,60 @@ const exportBackupJson = () => {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  min-width: 0;
 }
 
 .field-row-2 {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 0.85rem;
+  align-items: end;
 }
 
 .field-row-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 0.85rem;
+  align-items: end;
 }
 
 .field-row-4 {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 0.9fr) minmax(0, 0.95fr);
   gap: 0.85rem;
+  align-items: end;
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
   gap: 0.28rem;
+  min-width: 0;
+  width: 100%;
 }
 
 .form-field label {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--md-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-field input,
 .form-field select,
 .form-field textarea {
-  padding: 0.52rem 0.7rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.52rem 0.65rem;
   border: 1px solid var(--md-border);
   background: var(--md-white);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   outline: none;
 }
 
@@ -1769,27 +1804,37 @@ const exportBackupJson = () => {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
+  width: 100%;
 }
 
 .color-wheel {
-  width: 36px;
-  height: 34px;
+  width: 36px !important;
+  min-width: 36px !important;
+  flex-shrink: 0;
+  height: 35px;
   padding: 2px !important;
   cursor: pointer;
 }
 
 .color-hex-input {
   flex: 1;
+  min-width: 0 !important;
 }
 
 .status-toggle-btn {
-  padding: 0.52rem 0.75rem;
-  font-size: 0.74rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.72rem;
   font-weight: 600;
   border: 1px solid #166534;
   background: #dcfce7;
   color: #166534;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-toggle-btn.coming-soon {
@@ -2099,6 +2144,23 @@ const exportBackupJson = () => {
 
 .picker-item span {
   font-size: 0.72rem;
+}
+
+@media (max-width: 1280px) {
+  .admin-product-card {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+  .apc-actions-col {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--md-border);
+  }
+  .field-row-4 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 1080px) {
