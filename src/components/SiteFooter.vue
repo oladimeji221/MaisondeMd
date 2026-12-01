@@ -124,7 +124,6 @@
               <li><a :href="brandInfo.tiktokUrl" target="_blank" rel="noopener">TikTok: {{ brandInfo.instagram }}</a></li>
               <li><a :href="`https://wa.me/${brandInfo.whatsappNumber}`" target="_blank" rel="noopener">WhatsApp: {{ brandInfo.phone }}</a></li>
               <li><a :href="`tel:${brandInfo.phone}`">Telephone: {{ brandInfo.phoneFormatted }}</a></li>
-              <li><a href="#admin" @click.prevent="$emit('open-admin')">⚙ Atelier Store Dashboard</a></li>
             </ul>
           </div>
         </div>

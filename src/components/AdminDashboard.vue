@@ -1,13 +1,54 @@
 <template>
   <transition name="modal-fade">
     <div v-if="isOpen" class="admin-overlay">
-      <div class="admin-shell">
+      <!-- ==================== PASSWORD AUTHENTICATION GATE ==================== -->
+      <div v-if="!isAuthenticated" class="admin-login-screen">
+        <div class="admin-login-card">
+          <MonogramLogo theme="burgundy" size="md" :showTagline="true" />
+          <span class="login-eyebrow">PRIVATE ATELIER PORTAL</span>
+          <h2>Admin Dashboard Sign In</h2>
+          <p class="login-sub">
+            This area is restricted to authorized Maison de MD administrators. Enter your atelier password to manage products, prices, categories, and images.
+          </p>
+
+          <form class="login-form" @submit.prevent="handleLoginSubmit">
+            <div class="form-field">
+              <label for="admin-pass-input">Atelier Admin Password</label>
+              <input
+                id="admin-pass-input"
+                v-model="passwordInput"
+                type="password"
+                placeholder="Enter admin password..."
+                required
+                autofocus
+              />
+            </div>
+
+            <p v-if="loginError" class="login-error">{{ loginError }}</p>
+
+            <button type="submit" class="btn-luxury" style="width: 100%">
+              Unlock Atelier Dashboard
+            </button>
+            <button
+              type="button"
+              class="btn-luxury-outline"
+              style="width: 100%"
+              @click="$emit('close')"
+            >
+              ← Return to Public Storefront
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ==================== AUTHENTICATED DASHBOARD SHELL ==================== -->
+      <div v-else class="admin-shell">
         <!-- Top Admin Header -->
         <header class="admin-topbar">
           <div class="admin-brand-left">
             <MonogramLogo theme="light" size="sm" />
             <div class="admin-title-block">
-              <span class="admin-eyebrow">MAISON DE MD • ATELIER STUDIO CMS</span>
+              <span class="admin-eyebrow">MAISON DE MD • PRIVATE ATELIER CMS</span>
               <h2>Store, Categories &amp; Cloud Dashboard</h2>
             </div>
           </div>
@@ -42,8 +83,12 @@
               Export JSON
             </button>
 
+            <button class="admin-btn-secondary" @click="handleLogout" title="Lock Admin Session">
+              🔒 Lock
+            </button>
+
             <button class="admin-btn-primary" @click="handleManualSave">
-              ✓ Save &amp; Return to Store
+              ✓ Save &amp; Exit
             </button>
           </div>
         </header>
@@ -1001,6 +1046,30 @@ const adminCategoryFilter = ref('ALL')
 const pickerTarget = ref(null)
 const uploadStatusMsg = ref('')
 
+// Admin Authentication State
+const ADMIN_AUTH_SESSION_KEY = 'maison_de_md_admin_unlocked'
+const EXPECTED_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'maisondemd2026'
+const isAuthenticated = ref(sessionStorage.getItem(ADMIN_AUTH_SESSION_KEY) === 'true')
+const passwordInput = ref('')
+const loginError = ref('')
+
+const handleLoginSubmit = () => {
+  if (passwordInput.value.trim() === EXPECTED_PASSWORD) {
+    isAuthenticated.value = true
+    loginError.value = ''
+    passwordInput.value = ''
+    sessionStorage.setItem(ADMIN_AUTH_SESSION_KEY, 'true')
+  } else {
+    loginError.value = 'Incorrect Atelier Admin password. Please try again.'
+  }
+}
+
+const handleLogout = () => {
+  isAuthenticated.value = false
+  sessionStorage.removeItem(ADMIN_AUTH_SESSION_KEY)
+  emit('close')
+}
+
 const bulkPrices = reactive({
   hairbands: 4000,
   scarves: 10000,
@@ -1293,11 +1362,72 @@ const exportBackupJson = () => {
 .admin-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(18, 6, 11, 0.82);
-  backdrop-filter: blur(8px);
+  background: rgba(18, 6, 11, 0.85);
+  backdrop-filter: blur(10px);
   z-index: 500;
   display: flex;
   flex-direction: column;
+}
+
+/* Login Screen Styles */
+.admin-login-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.admin-login-card {
+  background: var(--md-white);
+  border: 1px solid var(--md-border);
+  max-width: 460px;
+  width: 100%;
+  padding: 2.75rem 2.5rem;
+  box-shadow: var(--shadow-elevated);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.login-eyebrow {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--md-burgundy);
+  margin-top: 0.5rem;
+}
+
+.admin-login-card h2 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  color: var(--md-charcoal);
+}
+
+.login-sub {
+  font-size: 0.86rem;
+  color: var(--md-text-muted);
+  line-height: 1.6;
+  margin-bottom: 0.5rem;
+}
+
+.login-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.login-error {
+  font-size: 0.78rem;
+  color: #dc2626;
+  font-weight: 500;
+  text-align: center;
 }
 
 .admin-shell {

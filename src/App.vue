@@ -145,10 +145,10 @@
       @open-admin="adminOpen = true"
     />
 
-    <!-- 8. Atelier Store & Brand Admin Dashboard -->
+    <!-- 8. Atelier Store & Brand Admin Dashboard (Private URL /#admin only) -->
     <AdminDashboard
       :is-open="adminOpen"
-      @close="adminOpen = false"
+      @close="closeAdminRoute"
       @notify="showToast"
     />
 
@@ -355,6 +355,21 @@ const moveWishlistToCart = (product) => {
   cartOpen.value = true
 }
 
+const checkAdminRoute = () => {
+  const isHashAdmin = window.location.hash === '#admin' || window.location.hash === '#/admin'
+  const isPathAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin'
+  adminOpen.value = isHashAdmin || isPathAdmin
+}
+
+const closeAdminRoute = () => {
+  adminOpen.value = false
+  if (window.location.hash === '#admin' || window.location.hash === '#/admin') {
+    history.pushState('', document.title, window.location.pathname + window.location.search)
+  } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
+    history.pushState('', document.title, '/')
+  }
+}
+
 onMounted(() => {
   updatePageSeo({
     brandInfo,
@@ -362,14 +377,9 @@ onMounted(() => {
     activeCategory: activeCategory.value,
     activeProduct: quickViewProduct.value
   })
-  if (window.location.hash === '#admin') {
-    adminOpen.value = true
-  }
-  window.addEventListener('hashchange', () => {
-    if (window.location.hash === '#admin') {
-      adminOpen.value = true
-    }
-  })
+  checkAdminRoute()
+  window.addEventListener('hashchange', checkAdminRoute)
+  window.addEventListener('popstate', checkAdminRoute)
   try {
     const savedCart = localStorage.getItem('maison_de_md_cart_v2')
     const savedWish = localStorage.getItem('maison_de_md_wishlist_v2')
