@@ -1,0 +1,16 @@
+{
+  "name": "Maison de MD — Style Beyond Seasons",
+  "short_name": "Maison de MD",
+  "description": "Maison de MD is a fashion, accessories and lifestyle brand created to celebrate individuality, timeless style and effortless elegance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F5",
+  "theme_color": "#5C0F24",
+  "icons": [
+    {
+      "src": "/images/brand/logo-monogram.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

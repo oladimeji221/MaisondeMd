@@ -215,6 +215,7 @@ import BrandStorySection from './components/BrandStorySection.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import AdminDashboard from './components/AdminDashboard.vue'
 import { useStore } from './data/useStore.js'
+import { updatePageSeo } from './services/seoManager.js'
 
 const { brandInfo, categories, products, currencyRates } = useStore()
 
@@ -355,6 +356,12 @@ const moveWishlistToCart = (product) => {
 }
 
 onMounted(() => {
+  updatePageSeo({
+    brandInfo,
+    products,
+    activeCategory: activeCategory.value,
+    activeProduct: quickViewProduct.value
+  })
   if (window.location.hash === '#admin') {
     adminOpen.value = true
   }
@@ -372,6 +379,19 @@ onMounted(() => {
     // ignore storage errors
   }
 })
+
+watch(
+  () => [activeCategory.value, quickViewProduct.value, products.length, brandInfo.displayName, brandInfo.tagline],
+  () => {
+    updatePageSeo({
+      brandInfo,
+      products,
+      activeCategory: activeCategory.value,
+      activeProduct: quickViewProduct.value
+    })
+  },
+  { deep: true }
+)
 
 watch(
   cart,

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <!-- Homepage & Main Storefront -->
+  <url>
+    <loc>https://maisondemd.vercel.app/</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/brand/logo-monogram.jpg</image:loc>
+      <image:title>Maison de MD — Style Beyond Seasons Official Monogram Logo</image:title>
+      <image:caption>Maison de MD fashion, accessories and lifestyle brand logo</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/editorial/burgundy-scarf-portrait.jpg</image:loc>
+      <image:title>La Maison Silk Monogram Scarf — Signature Burgundy</image:title>
+      <image:caption>Editorial portrait wearing the Signature Burgundy Silk Monogram Scarf by Maison de MD</image:caption>
+    </image:image>
+  </url>
+
+  <!-- Boutique Catalog: Silk Monogram Scarves -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#boutique</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/scarf-burgundy.jpg</image:loc>
+      <image:title>Burgundy Silk Monogram Scarf — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/scarf-blush-pink.jpg</image:loc>
+      <image:title>Blush Pink Silk Monogram Scarf — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/scarf-midnight-black.jpg</image:loc>
+      <image:title>Midnight Noir Silk Monogram Scarf — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/scarf-royal-purple-flat.jpg</image:loc>
+      <image:title>Royal Plum Silk Monogram Square Scarf — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/scarf-champagne-gold.jpg</image:loc>
+      <image:title>Champagne Gold Silk Monogram Scarf — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/hairbands-bag-collection.jpg</image:loc>
+      <image:title>3D Embroidered Ribbed Monogram Hair Bands — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/beanies-collection.jpg</image:loc>
+      <image:title>Jacquard Knit Beanies Collection — Maison de MD</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/products/sculpt-two-piece-set.jpg</image:loc>
+      <image:title>La Maison Sculpt Two-Piece Set — Maison de MD</image:title>
+    </image:image>
+  </url>
+
+  <!-- Curated Categories -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#categories</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Shop The Look Interactive Campaign -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#shop-the-look</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- Editorial Lookbook Archive -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#lookbook</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/editorial/blush-scarf-duo.jpg</image:loc>
+      <image:title>Maison de MD Blush Pink Silk Scarf Campaign Editorial</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/editorial/noir-scarf-duo.jpg</image:loc>
+      <image:title>Maison de MD Midnight Noir Silk Scarf Campaign Editorial</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://maisondemd.vercel.app/images/editorial/crimson-hairband-duo.jpg</image:loc>
+      <image:title>Maison de MD Crimson Rouge 3D Embroidered Hair Band Editorial</image:title>
+    </image:image>
+  </url>
+
+  <!-- Brand Story, Mission, Vision & Identity -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#story</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Contact & Atelier Concierge -->
+  <url>
+    <loc>https://maisondemd.vercel.app/#contact</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
