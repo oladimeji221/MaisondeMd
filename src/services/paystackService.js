@@ -99,6 +99,17 @@ export async function launchPaystackCheckout({
       currency: 'NGN',
       ref: reference,
       metadata: {
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        delivery_address: deliveryAddress,
+        order_items: items.map((i) => ({
+          id: i.id,
+          name: i.name,
+          color: i.color,
+          size: i.size || 'One Size',
+          quantity: i.quantity,
+          priceNGN: i.priceNGN
+        })),
         custom_fields: [
           {
             display_name: 'Customer Name',
