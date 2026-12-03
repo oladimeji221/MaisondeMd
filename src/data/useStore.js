@@ -17,12 +17,25 @@ import {
   fetchStoreFromSanity,
   syncStoreToSanity,
   deleteDocumentFromSanity,
-  detectSanityProjectFromToken
+  recordOrderAndDeductStockInSanity,
+  updateOrderInSanity
 } from '../services/cloudBackend.js'
+import { isPaystackConfigured, getPaystackKeyMode } from '../services/paystackService.js'
 
 const STORAGE_KEY = 'maison_de_md_cms_store_v2'
 
 const clone = (obj) => JSON.parse(JSON.stringify(obj))
+
+function normalizeProductStock(prod) {
+  if (!prod || typeof prod !== 'object') return prod
+  const cleaned = { ...prod }
+  if (typeof cleaned.stockQuantity !== 'number' || Number.isNaN(cleaned.stockQuantity)) {
+    cleaned.stockQuantity = cleaned.isComingSoon ? 0 : 10
+  } else {
+    cleaned.stockQuantity = Math.max(0, Math.floor(cleaned.stockQuantity))
+  }
+  return cleaned
+}
 
 export const builtInImageLibrary = [
   { label: 'Burgundy Silk Scarf (Product)', url: '/images/products/scarf-burgundy.jpg', group: 'Scarves' },
@@ -51,10 +64,11 @@ export const builtInImageLibrary = [
 
 const state = reactive({
   brandInfo: clone(defaultBrandInfo),
-  products: clone(defaultProducts),
+  products: clone(defaultProducts).map(normalizeProductStock),
   categories: clone(defaultCategories),
   heroSlides: clone(defaultHeroSlides),
   lookbookItems: clone(defaultLookbookItems),
+  orders: [],
   uploadedMedia: [],
   cloudConfig: getInitialCloudConfig(),
   cloudStatus: {
@@ -69,6 +83,39 @@ const state = reactive({
 const cloudinaryReady = computed(() => isCloudinaryConfigured(state.cloudConfig))
 const sanityReadReady = computed(() => isSanityConfigured(state.cloudConfig))
 const sanityWriteReady = computed(() => isSanityWriteConfigured(state.cloudConfig))
+
+// Paystack Public Key priority: Brand Settings (synced from Sanity so all customers receive it) -> Cloud Config -> Env
+const effectivePaystackPublicKey = computed(() => {
+  return (
+    (state.brandInfo.paystackPublicKey || '').trim() ||
+    (state.cloudConfig.paystackPublicKey || '').trim() ||
+    (import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '').trim()
+  )
+})
+
+const paystackMode = computed(() => getPaystackKeyMode(effectivePaystackPublicKey.value))
+const paystackReady = computed(() => isPaystackConfigured(effectivePaystackPublicKey.value))
+
+// Stock helpers
+export function getAvailableStock(productOrId) {
+  const prod =
+    typeof productOrId === 'string'
+      ? state.products.find((p) => p.id === productOrId)
+      : productOrId
+  if (!prod || prod.isComingSoon) return 0
+  const qty = Number(prod.stockQuantity ?? 0)
+  return Number.isNaN(qty) ? 0 : Math.max(0, Math.floor(qty))
+}
+
+export function isOutOfStock(productOrId) {
+  const prod =
+    typeof productOrId === 'string'
+      ? state.products.find((p) => p.id === productOrId)
+      : productOrId
+  if (!prod) return true
+  if (prod.isComingSoon) return false
+  return getAvailableStock(prod) <= 0
+}
 
 function applySnapshot(data) {
   if (!data) return
@@ -85,17 +132,20 @@ function applySnapshot(data) {
     state.categories.splice(0, state.categories.length, ...data.categories)
   }
   if (Array.isArray(data.products) && data.products.length > 0) {
-    state.products.splice(0, state.products.length, ...data.products)
+    state.products.splice(0, state.products.length, ...data.products.map(normalizeProductStock))
   }
   if (Array.isArray(data.heroSlides) && data.heroSlides.length > 0) {
     state.heroSlides.splice(0, state.heroSlides.length, ...data.heroSlides)
+  }
+  if (Array.isArray(data.orders)) {
+    state.orders.splice(0, state.orders.length, ...data.orders)
   }
   if (Array.isArray(data.uploadedMedia)) {
     state.uploadedMedia.splice(0, state.uploadedMedia.length, ...data.uploadedMedia)
   }
 }
 
-async function pullFromSanity() {
+export async function pullFromSanity() {
   if (!isSanityConfigured(state.cloudConfig)) return false
   state.cloudStatus.isSyncing = true
   state.cloudStatus.lastError = null
@@ -145,6 +195,7 @@ function persistLocalOnly() {
     products: state.products,
     categories: state.categories,
     heroSlides: state.heroSlides,
+    orders: state.orders,
     uploadedMedia: state.uploadedMedia,
     updatedAt: new Date().toISOString()
   }
@@ -177,6 +228,129 @@ export function persistStore({ syncCloud = true } = {}) {
   }
 }
 
+/**
+ * Verifies every item in the customer's shopping bag against the latest live stock
+ * (pulling fresh inventory from Sanity.io first if configured) BEFORE opening Paystack.
+ * Guarantees customers cannot pay for out-of-stock or insufficient-stock goods.
+ */
+export async function verifyCartStockBeforeCheckout(cartItems) {
+  if (isSanityConfigured(state.cloudConfig)) {
+    await pullFromSanity()
+  }
+
+  // Aggregate requested quantity per product ID (in case customer chose multiple colours of the same SKU)
+  const requestedByProduct = {}
+  for (const item of cartItems) {
+    requestedByProduct[item.id] = (requestedByProduct[item.id] || 0) + Number(item.quantity || 0)
+  }
+
+  const issues = []
+  for (const [productId, requestedQty] of Object.entries(requestedByProduct)) {
+    const prod = state.products.find((p) => p.id === productId)
+    if (!prod) {
+      issues.push('One of the items in your bag is no longer available.')
+      continue
+    }
+    if (prod.isComingSoon) {
+      issues.push(`"${prod.shortName || prod.name}" is Coming Soon and not yet available for payment.`)
+      continue
+    }
+    const available = getAvailableStock(prod)
+    if (available <= 0) {
+      issues.push(`"${prod.shortName || prod.name}" is now Out of Stock.`)
+    } else if (requestedQty > available) {
+      issues.push(
+        `Only ${available} unit${available === 1 ? '' : 's'} left of "${prod.shortName || prod.name}" (you have ${requestedQty} in your bag).`
+      )
+    }
+  }
+
+  return {
+    ok: issues.length === 0,
+    issues
+  }
+}
+
+/**
+ * Called immediately after Paystack confirms successful payment.
+ * Deducts purchased quantities (-1 per item unit) from product stockQuantity,
+ * logs the order, and pushes the updated stock + order to Sanity.io immediately.
+ */
+export async function completePaystackOrder({
+  cartItems,
+  customer,
+  paymentResponse,
+  subtotalNGN,
+  discountNGN = 0,
+  deliveryFeeNGN = 0,
+  totalNGN
+}) {
+  const touchedProductMap = new Map()
+
+  for (const item of cartItems) {
+    const prod = state.products.find((p) => p.id === item.id)
+    if (prod && !prod.isComingSoon) {
+      const currentStock = getAvailableStock(prod)
+      const deducted = Math.max(0, currentStock - Number(item.quantity || 1))
+      prod.stockQuantity = deducted
+      touchedProductMap.set(prod.id, clone(prod))
+    }
+  }
+
+  const orderRecord = {
+    reference: paymentResponse.reference,
+    transactionId: paymentResponse.transaction || '',
+    customerName: customer.name,
+    customerEmail: customer.email,
+    customerPhone: customer.phone,
+    deliveryAddress: customer.address,
+    items: cartItems.map((i) => ({
+      id: i.id,
+      name: i.name,
+      color: i.color,
+      size: i.size || 'One Size',
+      quantity: i.quantity,
+      priceNGN: i.priceNGN
+    })),
+    subtotalNGN,
+    discountNGN,
+    deliveryFeeNGN,
+    totalNGN,
+    paymentStatus: 'paid',
+    fulfillmentStatus: 'Preparing',
+    gateway: 'Paystack',
+    createdAt: new Date().toISOString()
+  }
+
+  state.orders.unshift(orderRecord)
+  persistLocalOnly()
+
+  if (isSanityWriteConfigured(state.cloudConfig)) {
+    try {
+      await recordOrderAndDeductStockInSanity(
+        orderRecord,
+        Array.from(touchedProductMap.values()),
+        state.cloudConfig
+      )
+      state.cloudStatus.lastSanitySyncAt = new Date().toLocaleTimeString()
+    } catch (err) {
+      state.cloudStatus.lastError = err.message
+    }
+  }
+
+  return orderRecord
+}
+
+export async function updateOrderFulfillmentStatus(reference, newStatus) {
+  const order = state.orders.find((o) => o.reference === reference)
+  if (!order) return
+  order.fulfillmentStatus = newStatus
+  persistLocalOnly()
+  if (isSanityWriteConfigured(state.cloudConfig)) {
+    await updateOrderInSanity(clone(order), state.cloudConfig).catch(() => {})
+  }
+}
+
 function loadInitialStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -197,7 +371,6 @@ function loadInitialStore() {
       .finally(async () => {
         if (isSanityConfigured(state.cloudConfig)) {
           const pulled = await pullFromSanity()
-          // If the Sanity dataset is brand new/empty, automatically seed the current catalog into Sanity
           if (!pulled && isSanityWriteConfigured(state.cloudConfig)) {
             await pushToSanity().catch(() => {})
           }
@@ -228,12 +401,6 @@ watch(
   { deep: true }
 )
 
-/**
- * Uploads an image file:
- * 1. If Cloudinary is configured -> uploads directly to Cloudinary CDN (with f_auto,q_auto optimization)
- * 2. Otherwise -> uploads to local Vite /api/upload-image (public/images/uploads/)
- * 3. Fallback -> inline Base64 Data URL
- */
 export async function uploadImageFile(file) {
   state.cloudStatus.isUploading = true
   state.cloudStatus.lastError = null
@@ -250,7 +417,6 @@ export async function uploadImageFile(file) {
       return { url: result.url, provider: 'Cloudinary CDN' }
     }
 
-    // Fallback to local server upload
     return await new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = async () => {
@@ -314,7 +480,7 @@ export async function removeCategoryById(categoryId) {
 
 export function resetStoreToDefaults() {
   Object.assign(state.brandInfo, clone(defaultBrandInfo))
-  state.products.splice(0, state.products.length, ...clone(defaultProducts))
+  state.products.splice(0, state.products.length, ...clone(defaultProducts).map(normalizeProductStock))
   state.categories.splice(0, state.categories.length, ...clone(defaultCategories))
   state.heroSlides.splice(0, state.heroSlides.length, ...clone(defaultHeroSlides))
   localStorage.removeItem(STORAGE_KEY)
@@ -331,13 +497,22 @@ export function useStore() {
     categories: state.categories,
     heroSlides: state.heroSlides,
     lookbookItems: state.lookbookItems,
+    orders: state.orders,
     uploadedMedia: state.uploadedMedia,
     cloudConfig: state.cloudConfig,
     cloudStatus: state.cloudStatus,
     cloudinaryReady,
     sanityReadReady,
     sanityWriteReady,
+    effectivePaystackPublicKey,
+    paystackMode,
+    paystackReady,
     currencyRates,
+    getAvailableStock,
+    isOutOfStock,
+    verifyCartStockBeforeCheckout,
+    completePaystackOrder,
+    updateOrderFulfillmentStatus,
     persistStore,
     pullFromSanity,
     pushToSanity,

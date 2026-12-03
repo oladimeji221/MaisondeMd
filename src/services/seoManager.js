@@ -76,6 +76,8 @@ export function updatePageSeo({ brandInfo, products, activeCategory = 'all', act
             "price": prod.isComingSoon ? 0 : prod.priceNGN,
             "availability": prod.isComingSoon
               ? "https://schema.org/PreOrder"
+              : Number(prod.stockQuantity ?? 1) <= 0
+              ? "https://schema.org/OutOfStock"
               : "https://schema.org/InStock",
             "itemCondition": "https://schema.org/NewCondition"
           },

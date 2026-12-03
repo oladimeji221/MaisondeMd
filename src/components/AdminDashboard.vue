@@ -67,6 +67,16 @@
 
             <button
               class="cloud-status-pill"
+              :class="{ connected: paystackReady }"
+              @click="activeTab = 'cloud'"
+              title="Configure Paystack Payments"
+            >
+              <span class="status-dot"></span>
+              Paystack: {{ paystackMode === 'live' ? 'Live' : paystackMode === 'test' ? 'Test Mode' : 'Setup Needed' }}
+            </button>
+
+            <button
+              class="cloud-status-pill"
               :class="{ connected: cloudinaryReady }"
               @click="activeTab = 'cloud'"
               title="Configure Cloudinary Image Storage"
@@ -105,8 +115,20 @@
               >
                 <span class="tab-icon">✦</span>
                 <div>
-                  <strong>Products &amp; Prices</strong>
-                  <small>{{ products.length }} items • Prices, photos &amp; stock</small>
+                  <strong>Products, Prices &amp; Stock</strong>
+                  <small>{{ products.length }} items • Stock qty, prices &amp; photos</small>
+                </div>
+              </button>
+
+              <button
+                class="admin-tab-btn"
+                :class="{ active: activeTab === 'orders' }"
+                @click="activeTab = 'orders'"
+              >
+                <span class="tab-icon">₦</span>
+                <div>
+                  <strong>Orders &amp; Paystack Sales</strong>
+                  <small>{{ orders.length }} paid order{{ orders.length === 1 ? '' : 's' }} • Receipts &amp; dispatch</small>
                 </div>
               </button>
 
@@ -165,8 +187,8 @@
               >
                 <span class="tab-icon">☁</span>
                 <div>
-                  <strong>Sanity.io &amp; Cloudinary</strong>
-                  <small>Connect backend CMS &amp; image CDN</small>
+                  <strong>Paystack, Sanity &amp; Cloudinary</strong>
+                  <small>Payments, database CMS &amp; image CDN</small>
                 </div>
               </button>
             </nav>
@@ -175,24 +197,24 @@
             <div class="sidebar-summary-card">
               <h4>Live Store Summary</h4>
               <div class="sum-row">
+                <span>Paystack:</span>
+                <strong>{{ paystackMode === 'live' ? 'Live Keys' : paystackMode === 'test' ? 'Test Mode' : 'Not Set' }}</strong>
+              </div>
+              <div class="sum-row">
                 <span>Backend:</span>
                 <strong>{{ sanityWriteReady ? 'Sanity.io Cloud' : 'Local + Browser' }}</strong>
               </div>
               <div class="sum-row">
-                <span>Image Host:</span>
-                <strong>{{ cloudinaryReady ? 'Cloudinary CDN' : 'Local Server' }}</strong>
+                <span>Total Units in Stock:</span>
+                <strong>{{ totalStockUnits }}</strong>
               </div>
               <div class="sum-row">
-                <span>Categories:</span>
-                <strong>{{ categories.length }}</strong>
+                <span>Out of Stock Items:</span>
+                <strong :style="{ color: outOfStockCount > 0 ? '#dc2626' : '#166534' }">{{ outOfStockCount }}</strong>
               </div>
               <div class="sum-row">
-                <span>Total Products:</span>
-                <strong>{{ products.length }}</strong>
-              </div>
-              <div class="sum-row">
-                <span>WhatsApp Line:</span>
-                <strong>{{ brandInfo.phone }}</strong>
+                <span>Paid Orders:</span>
+                <strong>{{ orders.length }}</strong>
               </div>
             </div>
           </aside>
@@ -274,7 +296,10 @@
                   v-for="prod in filteredAdminProducts"
                   :key="prod.id"
                   class="admin-product-card"
-                  :class="{ 'is-coming-soon': prod.isComingSoon }"
+                  :class="{
+                    'is-coming-soon': prod.isComingSoon,
+                    'is-out-of-stock': !prod.isComingSoon && Number(prod.stockQuantity ?? 0) <= 0
+                  }"
                 >
                   <!-- Left: Image Upload & Preview -->
                   <div class="apc-media-col">
@@ -376,7 +401,37 @@
                       </div>
                     </div>
 
-                    <div class="field-row-3">
+                    <div class="field-row-4">
+                      <div class="form-field">
+                        <label>Total Stock Qty</label>
+                        <div class="stock-qty-editor">
+                          <button
+                            type="button"
+                            class="qty-mini-btn"
+                            :disabled="prod.isComingSoon || Number(prod.stockQuantity ?? 0) <= 0"
+                            @click="adjustProductStock(prod, -1)"
+                          >
+                            −
+                          </button>
+                          <input
+                            v-model.number="prod.stockQuantity"
+                            type="number"
+                            min="0"
+                            step="1"
+                            :disabled="prod.isComingSoon"
+                            @change="normalizeSingleStock(prod)"
+                          />
+                          <button
+                            type="button"
+                            class="qty-mini-btn"
+                            :disabled="prod.isComingSoon"
+                            @click="adjustProductStock(prod, 1)"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
                       <div class="form-field">
                         <label>Colourway Name</label>
                         <input v-model="prod.colorName" type="text" />
@@ -391,14 +446,23 @@
                       </div>
 
                       <div class="form-field">
-                        <label>Availability Status</label>
+                        <label>Storefront Status</label>
                         <button
                           type="button"
                           class="status-toggle-btn"
-                          :class="{ 'coming-soon': prod.isComingSoon }"
+                          :class="{
+                            'coming-soon': prod.isComingSoon,
+                            'sold-out': !prod.isComingSoon && Number(prod.stockQuantity ?? 0) <= 0
+                          }"
                           @click="toggleComingSoon(prod)"
                         >
-                          {{ prod.isComingSoon ? '⏳ COMING SOON (Waitlist)' : '✓ IN STOCK (Available)' }}
+                          {{
+                            prod.isComingSoon
+                              ? '⏳ COMING SOON'
+                              : Number(prod.stockQuantity ?? 0) <= 0
+                              ? '✕ OUT OF STOCK (0)'
+                              : `✓ IN STOCK (${prod.stockQuantity})`
+                          }}
                         </button>
                       </div>
                     </div>
@@ -439,6 +503,95 @@
                     >
                       Delete
                     </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== TAB 1B: PAID ORDERS & PAYSTACK SALES ==================== -->
+            <div v-if="activeTab === 'orders'" class="admin-panel">
+              <div class="bulk-price-card">
+                <div class="bulk-info">
+                  <span class="panel-eyebrow">PAYSTACK LIVE SALES LOG</span>
+                  <h3>Paid Orders &amp; Fulfillment</h3>
+                  <p>
+                    Every Paystack payment automatically deducts stock and appears here with the customer's delivery details and transaction reference.
+                  </p>
+                </div>
+                <div class="orders-kpi-row">
+                  <div class="kpi-box">
+                    <span>Total Revenue</span>
+                    <strong>₦{{ totalRevenueNGN.toLocaleString() }}</strong>
+                  </div>
+                  <div class="kpi-box">
+                    <span>Paid Orders</span>
+                    <strong>{{ orders.length }}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="pick-lib-btn"
+                    style="padding: 0.65rem 1rem"
+                    :disabled="cloudStatus.isSyncing || !sanityReadReady"
+                    @click="handlePullFromSanity"
+                  >
+                    ↻ Refresh from Sanity
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="orders.length === 0" class="panel-card" style="text-align: center; padding: 3rem 2rem">
+                <p style="font-family: var(--font-serif); font-size: 1.6rem; margin-bottom: 0.4rem">
+                  No paid Paystack orders recorded yet.
+                </p>
+                <p style="font-size: 0.88rem; color: var(--md-text-muted)">
+                  Once you add your Paystack Public Key in the <strong>Paystack, Sanity &amp; Cloudinary</strong> tab, every completed customer checkout will appear here automatically.
+                </p>
+              </div>
+
+              <div v-else class="admin-products-list">
+                <div v-for="order in orders" :key="order.reference" class="order-admin-card">
+                  <div class="order-head-row">
+                    <div>
+                      <span class="order-ref-pill">PAYSTACK REF: {{ order.reference }}</span>
+                      <h4>{{ order.customerName }} • ₦{{ Math.round(order.totalNGN).toLocaleString() }}</h4>
+                      <small class="order-date">{{ formatOrderDate(order.createdAt) }}</small>
+                    </div>
+                    <div class="order-status-controls">
+                      <select
+                        :value="order.fulfillmentStatus || 'Preparing'"
+                        class="order-status-select"
+                        @change="updateOrderFulfillmentStatus(order.reference, $event.target.value)"
+                      >
+                        <option value="Preparing">📦 Preparing</option>
+                        <option value="Dispatched">🚚 Dispatched</option>
+                        <option value="Delivered">✓ Delivered</option>
+                      </select>
+                      <a
+                        :href="getWhatsAppCustomerLink(order)"
+                        target="_blank"
+                        rel="noopener"
+                        class="apc-action-btn"
+                      >
+                        WhatsApp Buyer
+                      </a>
+                    </div>
+                  </div>
+
+                  <div class="order-details-grid">
+                    <div>
+                      <span class="slot-tag">Customer &amp; Delivery</span>
+                      <p><strong>Email:</strong> {{ order.customerEmail }}</p>
+                      <p><strong>Phone:</strong> {{ order.customerPhone }}</p>
+                      <p><strong>Address:</strong> {{ order.deliveryAddress }}</p>
+                    </div>
+                    <div>
+                      <span class="slot-tag">Items Paid For (Stock Deducted)</span>
+                      <ul class="order-items-ul">
+                        <li v-for="(item, idx) in order.items" :key="idx">
+                          {{ item.name }} ({{ item.color }}) × <strong>{{ item.quantity }}</strong> — ₦{{ (item.priceNGN * item.quantity).toLocaleString() }}
+                        </li>
+                      </ul>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -820,8 +973,63 @@
               </div>
             </div>
 
-            <!-- ==================== TAB 6: SANITY.IO & CLOUDINARY CLOUD BACKEND ==================== -->
+            <!-- ==================== TAB 6: PAYSTACK, SANITY.IO & CLOUDINARY ==================== -->
             <div v-if="activeTab === 'cloud'" class="admin-panel">
+              <!-- PAYSTACK PAYMENTS CONFIGURATION CARD (FULL WIDTH PRIORITY) -->
+              <div class="panel-card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--md-burgundy)">
+                <div class="cloud-card-head">
+                  <div>
+                    <span class="panel-eyebrow">DIRECT CHECKOUT &amp; PAYMENTS</span>
+                    <h3>Paystack Payment Gateway</h3>
+                  </div>
+                  <span
+                    class="cloud-badge"
+                    :class="paystackMode === 'live' ? 'ok' : paystackMode === 'test' ? 'info' : 'warn'"
+                  >
+                    {{
+                      paystackMode === 'live'
+                        ? '✓ Live Payments Active'
+                        : paystackMode === 'test'
+                        ? '✓ Test Mode Active'
+                        : 'Public Key Required'
+                    }}
+                  </span>
+                </div>
+
+                <p class="panel-sub">
+                  Every checkout payment goes straight into your Paystack account. When a payment succeeds, the website automatically subtracts 1 (or the purchased quantity) from that product's stock until it reaches 0 (Out of Stock), so shoppers never pay for unavailable goods.
+                </p>
+
+                <div class="form-grid-2">
+                  <div class="form-field">
+                    <label>Paystack Public Key (pk_live_... or pk_test_...)</label>
+                    <input
+                      v-model="brandInfo.paystackPublicKey"
+                      type="text"
+                      placeholder="pk_live_xxxxxxxxxxxxxxxxxxxxxxxx"
+                      @input="cloudConfig.paystackPublicKey = brandInfo.paystackPublicKey"
+                    />
+                    <small>
+                      Find this in <strong>dashboard.paystack.com → Settings → API Keys &amp; Webhooks</strong>. Use your <strong>Public Key</strong> only (never paste your Secret Key here). Saved directly to Sanity so all customers automatically check out with your key.
+                    </small>
+                  </div>
+
+                  <div class="form-field">
+                    <label>Flat Delivery Fee (NGN ₦ — Set 0 for Free Delivery)</label>
+                    <input
+                      v-model.number="brandInfo.deliveryFeeNGN"
+                      type="number"
+                      min="0"
+                      step="500"
+                      placeholder="0"
+                    />
+                    <small>
+                      Added automatically to customer totals at Paystack checkout. Set to <code>0</code> for complimentary delivery.
+                    </small>
+                  </div>
+                </div>
+              </div>
+
               <div class="cloud-grid-2">
                 <!-- 1. CLOUDINARY CONFIGURATION CARD -->
                 <div class="panel-card">
@@ -1026,12 +1234,16 @@ const {
   brandInfo,
   products,
   categories,
+  orders,
   uploadedMedia,
   cloudConfig,
   cloudStatus,
   cloudinaryReady,
   sanityReadReady,
   sanityWriteReady,
+  paystackMode,
+  paystackReady,
+  updateOrderFulfillmentStatus,
   persistStore,
   pullFromSanity,
   pushToSanity,
@@ -1083,6 +1295,48 @@ const filteredAdminProducts = computed(() => {
   return products.filter((p) => p.category === adminCategoryFilter.value)
 })
 
+const totalStockUnits = computed(() =>
+  products
+    .filter((p) => !p.isComingSoon)
+    .reduce((sum, p) => sum + Math.max(0, Number(p.stockQuantity ?? 0)), 0)
+)
+
+const outOfStockCount = computed(
+  () => products.filter((p) => !p.isComingSoon && Number(p.stockQuantity ?? 0) <= 0).length
+)
+
+const totalRevenueNGN = computed(() =>
+  orders.reduce((sum, o) => sum + Math.round(Number(o.totalNGN || 0)), 0)
+)
+
+const adjustProductStock = (prod, delta) => {
+  const curr = Math.max(0, Math.floor(Number(prod.stockQuantity ?? 0)))
+  prod.stockQuantity = Math.max(0, curr + delta)
+  persistStore()
+}
+
+const normalizeSingleStock = (prod) => {
+  const val = Number(prod.stockQuantity)
+  prod.stockQuantity = Number.isNaN(val) || val < 0 ? 0 : Math.floor(val)
+  persistStore()
+}
+
+const formatOrderDate = (iso) => {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleString()
+  } catch (e) {
+    return iso
+  }
+}
+
+const getWhatsAppCustomerLink = (order) => {
+  const raw = String(order.customerPhone || '').replace(/\D/g, '')
+  const intl = raw.startsWith('0') && raw.length === 11 ? `234${raw.slice(1)}` : raw
+  const msg = `Hello ${order.customerName}! ♥ Thank you for your Maison de MD order (${order.reference}). Your order status is now: ${order.fulfillmentStatus || 'Preparing'}. Style Beyond Seasons.`
+  return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`
+}
+
 const applyBulkCategoryPrice = (categoryName, newPrice) => {
   if (!newPrice || newPrice < 0) return
   products.forEach((p) => {
@@ -1107,6 +1361,7 @@ const toggleComingSoon = (prod) => {
   } else {
     if (prod.badge === 'COMING SOON') prod.badge = 'NEW ARRIVAL'
     if (!prod.priceNGN || prod.priceNGN === 0) prod.priceNGN = 10000
+    if (!prod.stockQuantity || prod.stockQuantity <= 0) prod.stockQuantity = 10
   }
   persistStore()
 }
@@ -1224,6 +1479,7 @@ const addNewProduct = () => {
     shortName: `New ${defaultCat}`,
     category: defaultCat,
     priceNGN: defaultPrice,
+    stockQuantity: 10,
     compareAtNGN: null,
     isComingSoon: false,
     badge: 'NEW ARRIVAL',
@@ -1778,6 +2034,149 @@ const exportBackupJson = () => {
   background: #fffdf9;
 }
 
+.admin-product-card.is-out-of-stock {
+  border-left: 4px solid #dc2626;
+  background: #fffafa;
+}
+
+.stock-qty-editor {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.stock-qty-editor input {
+  text-align: center;
+  font-weight: 700;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+.qty-mini-btn {
+  width: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--md-border);
+  background: var(--md-ivory);
+  color: var(--md-burgundy);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.qty-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.status-toggle-btn.sold-out {
+  border-color: #b91c1c;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* Orders & Sales Tab */
+.orders-kpi-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.kpi-box {
+  background: var(--md-blush-light);
+  border: 1px solid var(--md-border);
+  padding: 0.65rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-box span {
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--md-text-muted);
+}
+
+.kpi-box strong {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  color: var(--md-burgundy);
+}
+
+.order-admin-card {
+  background: var(--md-white);
+  border: 1px solid var(--md-border);
+  border-left: 4px solid #166534;
+  padding: 1.35rem 1.5rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.order-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--md-border);
+  margin-bottom: 1rem;
+}
+
+.order-ref-pill {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #166534;
+  background: #dcfce7;
+  padding: 0.2rem 0.55rem;
+  margin-bottom: 0.35rem;
+}
+
+.order-head-row h4 {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.order-date {
+  font-size: 0.74rem;
+  color: var(--md-text-muted);
+}
+
+.order-status-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.order-status-select {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--md-border);
+  background: var(--md-ivory);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.order-details-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1.25rem;
+  font-size: 0.84rem;
+}
+
+.order-details-grid p {
+  margin-top: 0.25rem;
+}
+
+.order-items-ul {
+  list-style: none;
+  margin-top: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
 .apc-media-col,
 .apc-fields-col,
 .apc-actions-col {
@@ -2316,6 +2715,7 @@ const exportBackupJson = () => {
   .field-row-2,
   .form-grid-2,
   .cloud-grid-2,
+  .order-details-grid,
   .brand-images-editor-grid {
     grid-template-columns: 1fr;
   }

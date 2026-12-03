@@ -9,7 +9,8 @@
           <div class="quickview-gallery">
             <div class="main-preview-frame">
               <img :src="activeImage" :alt="product.name" />
-              <span v-if="product.badge" class="preview-badge">{{ product.badge }}</span>
+              <span v-if="outOfStock" class="preview-badge sold-out-badge">OUT OF STOCK</span>
+              <span v-else-if="product.badge" class="preview-badge">{{ product.badge }}</span>
             </div>
 
             <div class="thumbnail-strip">
@@ -38,7 +39,10 @@
                     <span v-if="product.compareAtNGN" class="qv-compare">{{ formatPrice(product.compareAtNGN) }}</span>
                   </template>
                 </div>
-                <span class="qv-stars">★★★★★ ({{ product.reviewsCount }} client reviews)</span>
+                <span v-if="!product.isComingSoon" class="qv-stock-badge" :class="stockBadgeClass">
+                  {{ stockBadgeText }}
+                </span>
+                <span v-else class="qv-stars">★★★★★ ({{ product.reviewsCount }} client reviews)</span>
               </div>
             </div>
 
@@ -102,28 +106,48 @@
 
             <!-- Quantity & Add to Bag -->
             <div v-if="!product.isComingSoon" class="qv-purchase-row">
-              <div class="qty-stepper">
+              <div v-if="!outOfStock" class="qty-stepper">
                 <button @click="quantity = Math.max(1, quantity - 1)" aria-label="Decrease quantity">−</button>
                 <span>{{ quantity }}</span>
-                <button @click="quantity++" aria-label="Increase quantity">+</button>
+                <button
+                  @click="quantity = Math.min(Math.max(1, remainingAddable), quantity + 1)"
+                  :disabled="quantity >= remainingAddable"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
               </div>
 
-              <button class="btn-luxury qv-add-btn" @click="handleAddToCart">
-                Add to Shopping Bag — {{ formatPrice(product.priceNGN * quantity) }}
+              <button
+                class="btn-luxury qv-add-btn"
+                :disabled="outOfStock || remainingAddable <= 0"
+                @click="handleAddToCart"
+              >
+                <template v-if="outOfStock">
+                  ✕ Out of Stock — Currently Unavailable
+                </template>
+                <template v-else-if="remainingAddable <= 0">
+                  Max Available Stock Already in Bag ({{ inCartQty }})
+                </template>
+                <template v-else>
+                  Add to Shopping Bag — {{ formatPrice(product.priceNGN * quantity) }}
+                </template>
               </button>
             </div>
 
-            <!-- Direct WhatsApp Concierge Order / Waitlist Button -->
+            <!-- Direct WhatsApp Concierge Inquiry / Waitlist Button -->
             <a
               :href="whatsappProductUrl"
               target="_blank"
               rel="noopener"
-              :class="product.isComingSoon ? 'btn-luxury qv-whatsapp-btn' : 'btn-luxury-outline qv-whatsapp-btn'"
+              :class="product.isComingSoon || outOfStock ? 'btn-luxury qv-whatsapp-btn' : 'btn-luxury-outline qv-whatsapp-btn'"
             >
               {{
                 product.isComingSoon
                   ? `Join Waitlist via WhatsApp Concierge (${brandInfo.phone})`
-                  : `Order Instantly via WhatsApp Concierge (${brandInfo.phone})`
+                  : outOfStock
+                  ? `Request Restock Alert on WhatsApp (${brandInfo.phone})`
+                  : `Ask Stylist on WhatsApp (${brandInfo.phone})`
               }}
             </a>
 
@@ -145,6 +169,7 @@ const { brandInfo } = useStore()
 
 const props = defineProps({
   product: { type: Object, default: null },
+  cartItems: { type: Array, default: () => [] },
   formatPrice: { type: Function, required: true }
 })
 
@@ -155,6 +180,35 @@ const selectedColor = ref('')
 const selectedSize = ref('M')
 const quantity = ref(1)
 const showSizeGuide = ref(false)
+
+const availableStock = computed(() => {
+  if (!props.product || props.product.isComingSoon) return 0
+  const qty = Number(props.product.stockQuantity ?? 0)
+  return Number.isNaN(qty) ? 0 : Math.max(0, Math.floor(qty))
+})
+
+const outOfStock = computed(() => Boolean(props.product && !props.product.isComingSoon && availableStock.value <= 0))
+
+const inCartQty = computed(() => {
+  if (!props.product) return 0
+  return props.cartItems
+    .filter((i) => i.id === props.product.id)
+    .reduce((sum, i) => sum + Number(i.quantity || 0), 0)
+})
+
+const remainingAddable = computed(() => Math.max(0, availableStock.value - inCartQty.value))
+
+const stockBadgeClass = computed(() => {
+  if (outOfStock.value) return 'sold-out'
+  if (availableStock.value <= 5) return 'low'
+  return 'ok'
+})
+
+const stockBadgeText = computed(() => {
+  if (outOfStock.value) return '✕ Out of Stock'
+  if (availableStock.value <= 5) return `⚡ Only ${availableStock.value} left in stock`
+  return `✓ ${availableStock.value} available in stock`
+})
 
 const galleryImages = computed(() => {
   if (!props.product) return []
@@ -282,6 +336,45 @@ const whatsappProductUrl = computed(() => {
   letter-spacing: 0.2em;
   padding: 0.3rem 0.75rem;
   text-transform: uppercase;
+}
+
+.preview-badge.sold-out-badge {
+  background: #1f1b1d;
+}
+
+.qv-stock-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+  border-radius: 3px;
+}
+
+.qv-stock-badge.ok {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.qv-stock-badge.low {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.qv-stock-badge.sold-out {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.qv-add-btn:disabled {
+  background: #7d7377;
+  border-color: #7d7377;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .thumbnail-strip {

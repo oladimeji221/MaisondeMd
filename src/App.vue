@@ -155,6 +155,7 @@
     <!-- Quick View Modal -->
     <QuickViewModal
       :product="quickViewProduct"
+      :cart-items="cart"
       :format-price="formatPrice"
       @close="quickViewProduct = null"
       @add-to-cart="addToCart"
@@ -177,6 +178,7 @@
       @toggle-wishlist="toggleWishlist"
       @move-to-cart="moveWishlistToCart"
       @quick-view="openQuickView"
+      @notify="showToast"
     />
 
     <!-- Floating Toast Notification -->
@@ -217,7 +219,7 @@ import AdminDashboard from './components/AdminDashboard.vue'
 import { useStore } from './data/useStore.js'
 import { updatePageSeo } from './services/seoManager.js'
 
-const { brandInfo, categories, products, currencyRates } = useStore()
+const { brandInfo, categories, products, currencyRates, getAvailableStock } = useStore()
 
 const activeCategory = ref('all')
 const sortBy = ref('featured')
@@ -293,7 +295,31 @@ const openQuickView = (product) => {
   quickViewProduct.value = product
 }
 
+const getCartQtyForProduct = (productId) =>
+  cart.value
+    .filter((i) => i.id === productId)
+    .reduce((sum, i) => sum + Number(i.quantity || 0), 0)
+
 const addToCart = ({ product, color, size = 'One Size', quantity = 1 }) => {
+  if (product.isComingSoon) {
+    showToast(`"${product.shortName || product.name}" is Coming Soon.`)
+    return
+  }
+
+  const available = getAvailableStock(product)
+  if (available <= 0) {
+    showToast(`Sorry, "${product.shortName || product.name}" is currently Out of Stock.`)
+    return
+  }
+
+  const alreadyInCart = getCartQtyForProduct(product.id)
+  const remaining = available - alreadyInCart
+  if (remaining <= 0) {
+    showToast(`You already have all ${available} available unit(s) of "${product.shortName || product.name}" in your bag.`)
+    return
+  }
+
+  const qtyToAdd = Math.min(quantity, remaining)
   const chosenColor = color || product.colorName
   const key = `${product.id}__${chosenColor}__${size}`
   const existing = cart.value.find((item) => item.key === key)
@@ -303,7 +329,7 @@ const addToCart = ({ product, color, size = 'One Size', quantity = 1 }) => {
   const itemImage = matchedVariant?.image || product.image
 
   if (existing) {
-    existing.quantity += quantity
+    existing.quantity += qtyToAdd
   } else {
     cart.value.push({
       key,
@@ -313,21 +339,36 @@ const addToCart = ({ product, color, size = 'One Size', quantity = 1 }) => {
       size,
       priceNGN: product.priceNGN,
       image: itemImage,
-      quantity
+      quantity: qtyToAdd
     })
   }
-  showToast(`Added "${product.shortName || product.name}" (${chosenColor}) to your bag`)
+
+  if (qtyToAdd < quantity) {
+    showToast(`Added ${qtyToAdd} (maximum available stock: ${available}) to your bag`)
+  } else {
+    showToast(`Added "${product.shortName || product.name}" (${chosenColor}) to your bag`)
+  }
 }
 
 const updateCartQuantity = ({ key, delta }) => {
   const idx = cart.value.findIndex((i) => i.key === key)
-  if (idx !== -1) {
-    const newQty = cart.value[idx].quantity + delta
-    if (newQty <= 0) {
-      cart.value.splice(idx, 1)
-    } else {
-      cart.value[idx].quantity = newQty
+  if (idx === -1) return
+
+  const item = cart.value[idx]
+  if (delta > 0) {
+    const available = getAvailableStock(item.id)
+    const totalInCart = getCartQtyForProduct(item.id)
+    if (totalInCart + delta > available) {
+      showToast(`Only ${available} unit${available === 1 ? '' : 's'} left in stock for "${item.name}".`)
+      return
     }
+  }
+
+  const newQty = item.quantity + delta
+  if (newQty <= 0) {
+    cart.value.splice(idx, 1)
+  } else {
+    item.quantity = newQty
   }
 }
 

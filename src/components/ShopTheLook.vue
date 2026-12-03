@@ -67,10 +67,19 @@
 
               <div class="stl-prod-actions">
                 <button
+                  v-if="!activeProduct.isComingSoon && Number(activeProduct.stockQuantity ?? 0) > 0"
                   class="btn-luxury"
                   @click="$emit('add-to-cart', { product: activeProduct, color: activeProduct.colorName })"
                 >
                   + Add to Shopping Bag
+                </button>
+                <button
+                  v-else
+                  class="btn-luxury"
+                  disabled
+                  style="opacity: 0.55; cursor: not-allowed"
+                >
+                  {{ activeProduct.isComingSoon ? 'Coming Soon' : 'Out of Stock' }}
                 </button>
                 <button class="btn-luxury-outline" @click="$emit('quick-view', activeProduct)">
                   View Details

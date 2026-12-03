@@ -18,8 +18,9 @@
 
       <!-- Top Left Badges -->
       <div class="card-badges">
-        <span v-if="product.badge" class="badge-tag signature">{{ product.badge }}</span>
-        <span v-if="product.compareAtNGN" class="badge-tag sale">PRIVILEGE</span>
+        <span v-if="outOfStock" class="badge-tag out-of-stock">OUT OF STOCK</span>
+        <span v-else-if="product.badge" class="badge-tag signature">{{ product.badge }}</span>
+        <span v-if="product.compareAtNGN && !outOfStock" class="badge-tag sale">PRIVILEGE</span>
       </div>
 
       <!-- Top Right Floating Utility Actions -->
@@ -59,6 +60,13 @@
           <span>✦ Coming Soon — Join Waitlist</span>
         </button>
         <button
+          v-else-if="outOfStock"
+          class="quick-add-btn sold-out-btn"
+          disabled
+        >
+          <span>✕ Sold Out — Out of Stock</span>
+        </button>
+        <button
           v-else
           class="quick-add-btn"
           @click="$emit('add-to-cart', { product, color: selectedColorName })"
@@ -82,8 +90,11 @@
       <div class="product-price-row">
         <span v-if="product.isComingSoon" class="price-coming-soon">COMING SOON</span>
         <template v-else>
-          <span class="price-current">{{ formatPrice(product.priceNGN) }}</span>
+          <span class="price-current" :class="{ 'muted-price': outOfStock }">{{ formatPrice(product.priceNGN) }}</span>
           <span v-if="product.compareAtNGN" class="price-compare">{{ formatPrice(product.compareAtNGN) }}</span>
+          <span v-if="outOfStock" class="stock-pill sold-out">Out of Stock</span>
+          <span v-else-if="availableStock <= 5" class="stock-pill low">Only {{ availableStock }} left</span>
+          <span v-else class="stock-pill ok">{{ availableStock }} in stock</span>
         </template>
       </div>
 
@@ -106,7 +117,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
   product: { type: Object, required: true },
@@ -118,6 +129,14 @@ defineEmits(['add-to-cart', 'quick-view', 'toggle-wishlist'])
 
 const selectedColorName = ref(props.product.colorName)
 const activeVariantImage = ref(null)
+
+const availableStock = computed(() => {
+  if (props.product.isComingSoon) return 0
+  const qty = Number(props.product.stockQuantity ?? 0)
+  return Number.isNaN(qty) ? 0 : Math.max(0, Math.floor(qty))
+})
+
+const outOfStock = computed(() => !props.product.isComingSoon && availableStock.value <= 0)
 
 watch(
   () => props.product,
@@ -202,6 +221,11 @@ const selectVariant = (variant) => {
 .badge-tag.sale {
   background-color: var(--md-blush);
   color: var(--md-burgundy-dark);
+}
+
+.badge-tag.out-of-stock {
+  background-color: #1f1b1d;
+  color: #ffffff;
 }
 
 .card-floating-actions {
@@ -330,6 +354,44 @@ const selectVariant = (variant) => {
 
 .coming-soon-btn {
   background: rgba(28, 22, 24, 0.92);
+}
+
+.sold-out-btn {
+  background: rgba(92, 82, 86, 0.92);
+  cursor: not-allowed;
+}
+
+.muted-price {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.stock-pill {
+  margin-left: auto;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.16rem 0.48rem;
+  border-radius: 2px;
+}
+
+.stock-pill.ok {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.stock-pill.low {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.stock-pill.sold-out {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
 .price-compare {

@@ -9,6 +9,7 @@ const CLOUD_CONFIG_STORAGE_KEY = 'maison_de_md_cloud_config_v1'
 
 const DEFAULT_SANITY_PROJECT_ID = 'wgdo815x'
 const DEFAULT_SANITY_TOKEN = ''
+const DEFAULT_PAYSTACK_PUBLIC_KEY = 'pk_live_dae0217c8b4b2d7d815068df8bf282f2797434e0'
 
 export function getInitialCloudConfig() {
   let saved = {}
@@ -27,7 +28,9 @@ export function getInitialCloudConfig() {
     sanityToken: saved.sanityToken || import.meta.env.VITE_SANITY_TOKEN || DEFAULT_SANITY_TOKEN,
     cloudinaryCloudName: saved.cloudinaryCloudName || import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '',
     cloudinaryUploadPreset: saved.cloudinaryUploadPreset || import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
-    cloudinaryFolder: saved.cloudinaryFolder || import.meta.env.VITE_CLOUDINARY_FOLDER || 'maison-de-md'
+    cloudinaryFolder: saved.cloudinaryFolder || import.meta.env.VITE_CLOUDINARY_FOLDER || 'maison-de-md',
+    paystackPublicKey:
+      saved.paystackPublicKey || import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || DEFAULT_PAYSTACK_PUBLIC_KEY
   }
 }
 
@@ -167,7 +170,8 @@ export async function fetchStoreFromSanity(config) {
   const groqQuery = `{
     "brandInfo": *[_type == "maisonBrandSettings" && _id == "maison-brand-settings"][0],
     "categories": *[_type == "maisonCategory"] | order(orderRank asc, _createdAt asc),
-    "products": *[_type == "maisonProduct"] | order(orderRank asc, _createdAt asc)
+    "products": *[_type == "maisonProduct"] | order(orderRank asc, _createdAt asc),
+    "orders": *[_type == "maisonOrder"] | order(createdAt desc)
   }`
 
   const url = `https://${projectId}.api.sanity.io/v${apiVersion}/data/query/${dataset}?query=${encodeURIComponent(
@@ -272,4 +276,83 @@ export async function deleteDocumentFromSanity(docId, config) {
       mutations: [{ delete: { id: docId } }]
     }
   })
+}
+
+/**
+ * Atomically records a paid Paystack order AND updates deducted stock quantities in Sanity.io
+ */
+export async function recordOrderAndDeductStockInSanity(order, touchedProducts, config) {
+  if (!isSanityWriteConfigured(config)) return null
+
+  const projectId = config.sanityProjectId.trim()
+  const dataset = config.sanityDataset.trim()
+  const apiVersion = (config.sanityApiVersion || '2024-05-01').trim()
+  const token = config.sanityToken.trim()
+
+  const mutations = []
+
+  // 1. Create the paid order document in Sanity
+  const orderDocId = `maison-order-${String(order.reference).replace(/[^a-zA-Z0-9_-]/g, '-')}`
+  mutations.push({
+    createOrReplace: {
+      _id: orderDocId,
+      _type: 'maisonOrder',
+      ...order
+    }
+  })
+
+  // 2. Patch/Update every purchased product's new stockQuantity in Sanity
+  touchedProducts.forEach((prod) => {
+    const prodDocId = `maison-prod-${String(prod.id).replace(/[^a-zA-Z0-9_-]/g, '-')}`
+    mutations.push({
+      createOrReplace: {
+        _id: prodDocId,
+        _type: 'maisonProduct',
+        ...prod
+      }
+    })
+  })
+
+  const url = `https://${projectId}.api.sanity.io/v${apiVersion}/data/mutate/${dataset}`
+  const res = await sanityFetchWithProxy(url, {
+    method: 'POST',
+    token,
+    payload: { mutations }
+  })
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error?.description || err?.message || `Sanity order sync failed (${res.status})`)
+  }
+  return await res.json()
+}
+
+/**
+ * Updates an order's fulfillment status (Preparing / Dispatched / Delivered) in Sanity.io
+ */
+export async function updateOrderInSanity(order, config) {
+  if (!isSanityWriteConfigured(config)) return null
+  const projectId = config.sanityProjectId.trim()
+  const dataset = config.sanityDataset.trim()
+  const apiVersion = (config.sanityApiVersion || '2024-05-01').trim()
+  const token = config.sanityToken.trim()
+
+  const orderDocId = `maison-order-${String(order.reference).replace(/[^a-zA-Z0-9_-]/g, '-')}`
+  const url = `https://${projectId}.api.sanity.io/v${apiVersion}/data/mutate/${dataset}`
+  const res = await sanityFetchWithProxy(url, {
+    method: 'POST',
+    token,
+    payload: {
+      mutations: [
+        {
+          createOrReplace: {
+            _id: orderDocId,
+            _type: 'maisonOrder',
+            ...order
+          }
+        }
+      ]
+    }
+  })
+  return res.ok ? await res.json() : null
 }
