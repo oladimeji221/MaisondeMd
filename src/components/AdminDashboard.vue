@@ -48,50 +48,15 @@
           <div class="admin-brand-left">
             <MonogramLogo theme="light" size="sm" />
             <div class="admin-title-block">
-              <span class="admin-eyebrow">MAISON DE MD • PRIVATE ATELIER CMS</span>
-              <h2>Store, Categories &amp; Cloud Dashboard</h2>
+              <span class="admin-eyebrow">MAISON DE MD • ATELIER ADMIN</span>
+              <h2>Store Manager</h2>
             </div>
           </div>
 
           <div class="admin-topbar-actions">
-            <!-- Cloud Status Pills -->
-            <button
-              class="cloud-status-pill"
-              :class="{ connected: sanityWriteReady }"
-              @click="activeTab = 'cloud'"
-              title="Configure Sanity.io Backend"
-            >
-              <span class="status-dot"></span>
-              Sanity.io: {{ sanityWriteReady ? 'Connected' : sanityReadReady ? 'Read-Only' : 'Local Mode' }}
-            </button>
-
-            <button
-              class="cloud-status-pill"
-              :class="{ connected: paystackReady }"
-              @click="activeTab = 'cloud'"
-              title="Configure Paystack Payments"
-            >
-              <span class="status-dot"></span>
-              Paystack: {{ paystackMode === 'live' ? 'Live' : paystackMode === 'test' ? 'Test Mode' : 'Setup Needed' }}
-            </button>
-
-            <button
-              class="cloud-status-pill"
-              :class="{ connected: cloudinaryReady }"
-              @click="activeTab = 'cloud'"
-              title="Configure Cloudinary Image Storage"
-            >
-              <span class="status-dot"></span>
-              Cloudinary: {{ cloudinaryReady ? 'CDN Active' : 'Local Fallback' }}
-            </button>
-
             <span v-if="state.lastSavedAt" class="save-indicator">
               ✓ Saved {{ state.lastSavedAt }}
             </span>
-
-            <button class="admin-btn-secondary" @click="exportBackupJson" title="Download backup JSON">
-              Export JSON
-            </button>
 
             <button class="admin-btn-secondary" @click="handleLogout" title="Lock Admin Session">
               🔒 Lock
@@ -126,8 +91,13 @@
                 @click="activeTab = 'orders'"
               >
                 <span class="tab-icon">₦</span>
-                <div>
-                  <strong>Orders &amp; Paystack Sales</strong>
+                <div style="flex: 1">
+                  <strong style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem">
+                    <span>Orders &amp; Sales</span>
+                    <span v-if="pendingOrdersCount > 0" class="orders-alert-badge">
+                      {{ pendingOrdersCount }} new
+                    </span>
+                  </strong>
                   <small>{{ orders.length }} paid order{{ orders.length === 1 ? '' : 's' }} • Receipts &amp; dispatch</small>
                 </div>
               </button>
@@ -195,14 +165,16 @@
 
             <!-- Quick Summary Card -->
             <div class="sidebar-summary-card">
-              <h4>Live Store Summary</h4>
+              <h4>Store Overview</h4>
               <div class="sum-row">
-                <span>Paystack:</span>
-                <strong>{{ paystackMode === 'live' ? 'Live Keys' : paystackMode === 'test' ? 'Test Mode' : 'Not Set' }}</strong>
+                <span>Total Sales:</span>
+                <strong>₦{{ totalRevenueNGN.toLocaleString() }}</strong>
               </div>
               <div class="sum-row">
-                <span>Backend:</span>
-                <strong>{{ sanityWriteReady ? 'Sanity.io Cloud' : 'Local + Browser' }}</strong>
+                <span>Orders to Ship:</span>
+                <strong :style="{ color: pendingOrdersCount > 0 ? '#5c0f24' : '#166534' }">
+                  {{ pendingOrdersCount }}
+                </strong>
               </div>
               <div class="sum-row">
                 <span>Total Units in Stock:</span>
@@ -211,10 +183,6 @@
               <div class="sum-row">
                 <span>Out of Stock Items:</span>
                 <strong :style="{ color: outOfStockCount > 0 ? '#dc2626' : '#166534' }">{{ outOfStockCount }}</strong>
-              </div>
-              <div class="sum-row">
-                <span>Paid Orders:</span>
-                <strong>{{ orders.length }}</strong>
               </div>
             </div>
           </aside>
@@ -1309,6 +1277,10 @@ const totalRevenueNGN = computed(() =>
   orders.reduce((sum, o) => sum + Math.round(Number(o.totalNGN || 0)), 0)
 )
 
+const pendingOrdersCount = computed(
+  () => orders.filter((o) => !o.fulfillmentStatus || o.fulfillmentStatus === 'Preparing').length
+)
+
 const adjustProductStock = (prod, delta) => {
   const curr = Math.max(0, Math.floor(Number(prod.stockQuantity ?? 0)))
   prod.stockQuantity = Math.max(0, curr + delta)
@@ -1874,6 +1846,16 @@ const exportBackupJson = () => {
 .admin-tab-btn small {
   font-size: 0.7rem;
   opacity: 0.75;
+}
+
+.orders-alert-badge {
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
 }
 
 .sidebar-summary-card {
